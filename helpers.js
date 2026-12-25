@@ -39,6 +39,7 @@ const TM_ISSUES=(()=>{function readableTitle(value,url=''){
  try{return new URL(url).hostname+' 的资料'}catch{return '来源资料'}
 }
 function collectIssues(report){
+ const lensKey=value=>value==='east'?'eastern':value==='west'?'western':value
  const sources=report.sources||[],cards=report.cards||[],issues=[]
  const serviceErrors=[report.error,report.improvementError,...Object.values(report.sectionErrors||{})].filter(Boolean)
  const hadCredit=serviceErrors.some(e=>e.httpStatus===402)||report.warnings?.some(w=>/HTTP 402/.test(w)),latest=(report.cost?.calls||[]).filter(c=>['model','web'].includes(c.type)).at(-1),credit=hadCredit&&(!latest||latest.httpStatus===402||latest.error?.httpStatus===402)
@@ -49,7 +50,7 @@ function collectIssues(report){
  if(!credit&&!outputError&&report.state==='failed'&&report.error?.message)issues.push({id:'provider-failure',type:'service',status:'open',title:'研究接口暂未完成',message:report.error.message,detail:(report.error.httpStatus?'HTTP '+report.error.httpStatus+' · ':'')+(report.error.errorCode||report.failedStage||'')})
  const unique=items=>typeof TM_DEDUPE!=='undefined'?TM_DEDUPE.uniqueCards(items):items.filter(c=>!c.duplicateOf);
  const active=unique(cards.filter(c=>c.keep&&c.matches&&c.visualAnalyzed&&c.features?.subject))
- const coverage=source=>source.group==='direct'?active.filter(c=>c.group==='direct').length>=3&&report.report?.culture?.length>0:source.group==='case'?active.some(c=>c.group==='case')&&report.report?.cases?.length>0:source.group==='inspiration'?source.referenceLens?active.some(c=>c.referenceLens===source.referenceLens):['eastern','western'].every(lens=>active.some(c=>c.referenceLens===lens)):false
+ const coverage=source=>source.group==='direct'?active.filter(c=>c.group==='direct').length>=3&&report.report?.culture?.length>0:source.group==='case'?active.some(c=>c.group==='case')&&report.report?.cases?.length>0:source.group==='inspiration'?source.referenceLens?active.some(c=>lensKey(c.referenceLens)===lensKey(source.referenceLens)):['eastern','western'].every(lens=>active.some(c=>lensKey(c.referenceLens)===lens)):false
  for(const source of sources){
  if(source.keep===false)continue
  const title=readableTitle(source.title,source.url),related=cards.filter(c=>c.sourceId===source.id&&c.matches&&c.visualAnalyzed),alternatives=sources.filter(s=>s.replacementFor?.includes(source.id)&&!s.readError)
@@ -71,7 +72,7 @@ function collectIssues(report){
  const checks=[['culture','文化特点',report.report.culture?.length>0],['visuals','直接相关的多图素材',unique(cards.filter(c=>c.group==='direct'&&c.keep&&c.matches)).length>=3],['palettes','有来源的推荐配色',report.report.palettes?.length>0],['cases','已有设计案例',report.report.cases?.length>0],['directions','三种设计方向',report.report.directions?.length>=3]]
  for(const [key,label,ok] of checks)if(!ok)issues.push({id:'coverage:'+key,type:'coverage',section:key,title:label,status:'open',message:'这一部分尚缺足够材料，可以补查后继续分析。'})
  const references=active.filter(c=>c.group==='inspiration')
- for(const [lens,label] of [['eastern','东方'],['western','西方']])if(!references.some(c=>c.referenceLens===lens))issues.push({id:'reference:'+lens,type:'reference',section:'comparisons',lens,title:label+'主题设计参考',status:'open',message:'继续寻找与当前主题有关、有图和出处的'+label+'设计或艺术作品。'})
+ for(const [lens,label] of [['eastern','东方'],['western','西方']])if(!references.some(c=>lensKey(c.referenceLens)===lens))issues.push({id:'reference:'+lens,type:'reference',section:'comparisons',lens,title:label+'主题设计参考',status:'open',message:'继续寻找与当前主题有关、有图和出处的'+label+'设计或艺术作品。'})
  }
  const known=warning=>sources.some(s=>warning.startsWith(s.title+' 原页读取受限')||warning.startsWith(s.title+' 的一张图片未能分析'))||/尚缺足够材料或有效引用/.test(warning)
  for(const warning of report.warnings||[])if(!known(warning)&&!(hadCredit&&/HTTP 402/.test(warning)))issues.push({id:'other:'+issues.length,type:'analysis',title:'研究待核',message:warning,status:'open'})
