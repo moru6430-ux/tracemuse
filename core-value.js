@@ -1,0 +1,18 @@
+const TM_CORE_VALUE=(()=>{
+ const e=TM.esc,a=TM.anchor,labels={identity:'对象与类型',positioning:'定位',medium:'主要媒介',audience:'受众',needs:'受众需求',relationship:'关系与认同',value:'核心价值',participation:'参与方式',symbols:'可转译的符号'}
+ const sources=(r,ids)=>(ids||[]).map(id=>r.sources?.find(s=>s.id===id)).filter(Boolean).map(s=>a(s.url,s.title)).join('　')
+ const tag=f=>f.basis==='source'?(f.limited?'来源摘要 · 原页待核':'来源支持'):f.basis==='user'?'用户提供':f.basis==='inference'?'AI 推演':'待核实'
+ function section(r,key){
+  if(key==='coreValue'){
+   const core=r.coreValue;if(!core)return ''
+   return `<article class="core-summary"><small>AI 归纳 · 具体依据见各维度</small><h3>${e(core.summary)}</h3>${r.coreValueStale?'<p class="note">对象信息已更新，以下分析需要重新生成。</p>':''}</article>`+(core.facets||[]).map(f=>`<article><div class="spread"><h3>${e(labels[f.key]||f.label)}</h3><span class="tag ${['source','user'].includes(f.basis)?'':'warm'}">${tag(f)}</span></div><p>${e(f.text)}</p>${f.quote?`<blockquote>${e(f.quote)}</blockquote>`:''}<small>${sources(r,f.sourceIds)}</small></article>`).join('')+`<article><h3>从价值到周边设计 · AI 推演</h3>${(core.designImplications||[]).map(item=>'<p>'+e(item.text)+'</p><small>依据：'+item.facetKeys.map(key=>e(labels[key]||key)).join('、')+'</small>').join('')||'<p>当前没有足够信息提出设计启示。</p>'}</article><article><h3>后续比较什么</h3>${(core.comparisonAxes||[]).map(item=>'<p><b>'+e(labels[item.key])+'</b>　'+e(item.question)+'</p>').join('')}</article>`
+  }
+  if(key==='competitors')return (r.competitors||[]).filter(c=>c.keep!==false).map(c=>`<article><span class="tag">${({direct:'同类项目',alternative:'替代选择','visual-reference':'视觉参考 · 不算直接竞品'})[c.type]||'参考项目'}</span><h3>${e(c.name)}</h3><p>${e(c.relation)}</p><small>关系分类为 AI 分析${c.limited?'；部分原页受限，当前仅有来源摘要':''}</small><blockquote>${e(c.quote)}</blockquote>${sources(r,c.sourceIds)}<h3>沿同一套维度对照</h3>${['positioning','medium','audience','value','relationship'].map(key=>{const own=r.coreValue?.facets?.find(f=>f.key===key),other=c.facts?.find(f=>f.key===key);return '<div class="comparison-dimension"><b>'+e(labels[key])+'</b><p><small>本项目</small>　'+e(own?.text||'待分析')+'</p><p><small>对照项目</small>　'+e(other?.text||'暂无可核实资料')+'</p>'+(other?.quote?'<blockquote>'+e(other.quote)+'</blockquote>':'')+'</div>'}).join('')}<h3>差异与设计机会 · AI 推演</h3>${(c.comparisons||[]).map(item=>'<p><b>'+e(labels[item.key])+'</b>　'+e(item.observation)+'</p><p>'+e(item.opportunity)+'</p>').join('')}${c.uncertainties?.length?'<h3>仍需核实</h3><ul>'+c.uncertainties.map(item=>'<li>'+e(item)+'</li>').join('')+'</ul>':''}</article>`).join('')
+  return ''
+ }
+ function panel(r,{budget=.2}={}){
+  const core=r.coreValue,summary=core?.summary||'先明确对象如何产生价值，再决定找谁比较、为谁设计和做什么周边。'
+  return `<section class="panel core-value-panel"><div class="spread"><div><h2>核心价值与对象拆解</h2><p class="sub">${e(summary)}</p></div><div class="row"><button data-act="coreContext" class="outline">补充对象信息</button><button data-act="updateCore" class="outline">${core?'更新拆解与设计':'生成拆解与设计'}</button></div></div>${core?'<div class="core-snapshot">'+['positioning','medium','audience','value'].map(key=>{const f=core.facets.find(x=>x.key===key);return '<div><small>'+e(labels[key])+' · '+(f?tag(f):'待核')+'</small><p>'+e(f?.text||'待核实')+'</p></div>'}).join(''):'<p class="tiny">已有资料可直接补做；不会把陌生主题套进同一个文化模板。</p>'}${r.coreValueStale?'<p class="note">对象信息已修改，更新分析后，竞品与设计方向才会采用新拆解。</p>':''}<p class="tiny">旧调研更新会复用现有资料，单次上限 $${Number(budget).toFixed(2)}，不占新的研究次数；实际费用单列。${r.coreUsage?'已确认 $'+Number(r.coreUsage.actual||0).toFixed(6):''}</p>${core?'<details><summary>查看完整拆解、依据与设计启示</summary><div class="report-grid">'+section(r,'coreValue')+'</div></details>':''}</section>`
+ }
+ return {section,panel,labels}
+})()

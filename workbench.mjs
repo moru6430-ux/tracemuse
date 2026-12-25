@@ -90,7 +90,7 @@ async function settings(){
  }catch(error){result.innerHTML=`<p class="warning">${e(error.message)}</p>`}finally{submit.disabled=false}}
 }
 
-function home(){root.innerHTML=`<section class="intro"><div class="hero"><div class="eyebrow">CULTURAL VISUAL RESEARCH</div><h1>发现文化线索，<br><span>形成设计方向。</span></h1><p>从原始资料、真实图像和已有作品开始，自动研究视觉特征、比较跨文化参考，整理成带出处的设计调研板。</p><form id="start"><label>研究主题<input name="topic" required maxlength="180" placeholder="输入文化、地域、传统或艺术主题"></label><label>设计用途 <small>可选</small><input name="purpose" maxlength="240" placeholder="如展览、品牌、包装或海报"></label><div class="actions"><button class="solid" type="submit">开始研究 →</button>${button('settings','模型设置','outline')}</div><p class="tiny">${config.enabled?'使用 '+e(config.model)+' · 本次预算上限 '+config.budget+' '+config.currency:'尚未配置真实图文模型与联网搜索，设置后即可开始。'}</p></form></div><div class="panel"><h3>一次研究自动完成</h3>${[['01','明确主题与检索方向'],['02','寻找历史、实物、符号与已有设计'],['03','批量分析图像与客观取色'],['04','对比跨文化参考与成品案例'],['05','提出配色和多种创意方向']].map(([n,s])=>`<div class="mini"><span class="step">${n}</span><div>${s}</div></div>`).join('')}<p class="note">你负责挑选、修改和补充。每项设计建议都保留所依据的资料和图像。</p></div></section>${records.length?`<section class="recent"><div class="eyebrow">我的调研</div>${list(4)}</section>`:''}`;$('#start').onsubmit=ev=>{ev.preventDefault();const f=ev.currentTarget;begin(f.elements.topic.value,f.elements.purpose.value)}}
+function home(){root.innerHTML=`<section class="intro"><div class="hero"><div class="eyebrow">CULTURAL VISUAL RESEARCH</div><h1>发现文化线索，<br><span>形成设计方向。</span></h1><p>从原始资料、真实图像和已有作品开始，自动研究视觉特征、比较跨文化参考，整理成带出处的设计调研板。</p><form id="start"><label>研究主题<input name="topic" required maxlength="180" placeholder="输入文化、地域、传统或艺术主题"></label><label>设计用途 <small>可选</small><input name="purpose" maxlength="240" placeholder="如展览、品牌、包装或海报"></label><label>对象补充 / 已知信息 <small>可选</small><textarea name="context" maxlength="3000" rows="3" placeholder="定位、主要媒介、已知受众，以及你掌握的项目事实。AI会区分用户补充与来源资料。"></textarea></label><div class="actions"><button class="solid" type="submit">开始研究 →</button>${button('settings','模型设置','outline')}</div><p class="tiny">${config.enabled?'使用 '+e(config.model)+' · 本次预算上限 '+config.budget+' '+config.currency:'尚未配置真实图文模型与联网搜索，设置后即可开始。'}</p></form></div><div class="panel"><h3>一次研究自动完成</h3>${[['01','明确主题与检索方向'],['02','寻找历史、实物、符号与已有设计'],['03','批量分析图像与客观取色'],['04','对比跨文化参考与成品案例'],['05','提出配色和多种创意方向']].map(([n,s])=>`<div class="mini"><span class="step">${n}</span><div>${s}</div></div>`).join('')}<p class="note">你负责挑选、修改和补充。每项设计建议都保留所依据的资料和图像。</p></div></section>${records.length?`<section class="recent"><div class="eyebrow">我的调研</div>${list(4)}</section>`:''}`;$('#start').onsubmit=ev=>{ev.preventDefault();const f=ev.currentTarget;begin(f.elements.topic.value,f.elements.purpose.value,null,f.elements.context.value)}}
 function applyCloudUI(){
  if(!config.cloud)return
  document.body.classList.add('cloud')
@@ -100,16 +100,16 @@ function applyCloudUI(){
 }
 async function updateQuota(){if(!config.cloud)return;try{const data=await TM_CLOUD.me();if(data){config.quota=data.quota;const label=document.querySelector('#cloudAccount');if(label)label.textContent=config.auth.username+' · '+(config.auth.role==='admin'?'管理员':'研究剩余 '+data.quota.research.remaining+' / 3 · 生图剩余 '+data.quota.images.remaining+' / 8')}}catch{}}
 function list(max,query=''){return records.filter(x=>!query||String(x.topic+' '+x.purpose).toLocaleLowerCase().includes(query.toLocaleLowerCase())).sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,max).map(x=>`<div class="mini"><div><b>${e(x.topic)}</b><br><small>${new Date(x.created).toLocaleDateString()} · ${x.report||x.hasReport?'已有综合分析':'待继续研究'}${x.imagesCount?' · '+x.imagesCount+' 张采用图片':''}</small></div>${button('open','打开','outline',x.id)}</div>`).join('')}
-async function begin(topic,purpose,resumeId=null){
+async function begin(topic,purpose,resumeId=null,context=''){
  detailCardId=null
  if(!hosted)return toast('请用本机启动版连接模型，独立文件可查看已有报告')
  if(!config.enabled)return settings()
  if(busy)return toast('请先等待或停止当前研究')
- r={id:crypto.randomUUID(),topic:topic.trim(),purpose:purpose.trim(),created:new Date().toISOString(),cards:[],sources:[],queries:[],warnings:[],report:null,sections:{},state:'running'}
+ r={id:crypto.randomUUID(),topic:topic.trim(),purpose:purpose.trim(),context:{userFacts:context.trim()},created:new Date().toISOString(),cards:[],sources:[],queries:[],warnings:[],report:null,sections:{},state:'running'}
  if(!r.topic)return toast('请填写主题')
  records.push(r);history.replaceState(null,'','#task='+r.id);tab=0;undo=[];const target=r;busy=true;progress={message:'准备自动研究',percent:0};store();draw()
  try{
- const job=await post('research',{id:r.id,topic:r.topic,purpose:r.purpose,resumeId});target.jobId=job.id
+ const job=await post('research',{id:r.id,topic:r.topic,purpose:r.purpose,resumeId,context});target.jobId=job.id
  while(true){await new Promise(yes=>setTimeout(yes,1700));const status=await post('research-status',{id:job.id});if(r===target){progress=status.progress;draw()}
  if(status.state!=='running'){if(status.result){Object.assign(target,status.result);target.state=status.result.status;target.active=target.cards[0]?.id}else {target.warnings.push(status.error||'研究中断，请重试');target.state='failed'}break}}
  }catch(err){target.warnings.push(err.message);target.state='failed'}
@@ -118,7 +118,7 @@ async function begin(topic,purpose,resumeId=null){
 function overview(){
  if(busy)return `<div class="panel"><div class="eyebrow">正在自动研究</div><h2>${e(progress?.message||'整理研究结果')}</h2><progress style="width:100%" max="100" value="${progress?.percent||0}"></progress><p class="sub">正在调用真实搜索与模型。关闭页面后保留进度，下次打开会继续。可以随时停止并保留已完成部分。</p>${button('cancel','停止研究','outline')}</div>`
  const plan=r.plan
- return `<div class="columns"><section class="panel"><h2>${r.report?'研究概览':'这次研究还没有完整结果'}</h2><p>${e(r.report?.summary||plan?.scope||(r.state==='failed'||r.status==='failed'?'本次自动研究在 '+({plan:'研究规划',search:'联网检索',relevance:'相关性核对',vision:'多图分析',synthesis:'综合分析'}[r.failedStage]||r.failedStage||'规划或接口请求')+' 阶段停止。上方保留真实错误，已产生的接口费用在右侧单列。':'已有本地记录尚未完成自动研究。重新研究会保留旧记录，并创建新任务。'))}</p>${plan?`<h3>本次理解的对象</h3><p>${e(plan.object)}</p><p class="tiny">${e(plan.scope)}</p>${plan.questions?.length?`<h3>研究问题</h3>${plan.questions.map(s=>`<p>${e(s)}</p>`).join('')}`:''}${plan.visualTypes?.length?`<h3>主动寻找的素材</h3><p>${e(plan.visualTypes.join('、'))}</p>`:''}`:''}${!r.report&&r.candidateSources?.length?button('resume','从已搜资料继续','solid'):''}${button('rerun','重新研究','outline')}</section><section class="panel"><h3>研究覆盖</h3>${r.plan?.tracks?.length?'<div class="research-tracks">'+r.plan.tracks.map(t=>'<span class="tag">'+e(t.name)+'</span>').join('')+'</div>':''}${r.queries?.length&&r.candidateSources?.length?'<p class="tiny">'+r.queries.length+' 次检索 · '+(r.candidateSources?.length||0)+' 条原题候选 · '+facts().length+' 个已采用来源</p>':''}<div class="mini"><div>${facts().length} 个来源 · ${usable().length} 张已分析图片<br>${r.report?.directions?.length||0} 个设计方向 · ${r.report?.comparisons?.length||0} 组跨文化比较</div></div>${r.cost?`<p class="tiny">实际模型 ${e(r.model?.models?.join('、')||r.model?.name)}<br>接口确认金额 ${(r.cost.actual||0).toFixed(6)} ${e(r.cost.currency)}<br>成功调用估算 ${(r.cost.estimated||0).toFixed(6)} · 失败待确认 ${(r.cost.uncertain||0).toFixed(6)}<br>预算上限 ${r.cost.limit} · ${r.cost.calls.length} 次接口记录</p>`:''}${hosted&&r.cost?.uncertain?button('billingReconcile','核对待确认费用','outline'):''}<h3>文化特点</h3>${B.section(r,'culture')||'<p class="sub">暂无足够原文依据，保留资料缺口。</p>'}</section></div>`
+ return `${TM_CORE_VALUE.panel(r,{budget:Math.min(.2,config.budget||.6)})}<div class="columns"><section class="panel"><h2>${r.report?'研究概览':'这次研究还没有完整结果'}</h2><p>${e(r.report?.summary||plan?.scope||(r.state==='failed'||r.status==='failed'?'本次自动研究在 '+({plan:'研究规划',search:'联网检索',relevance:'相关性核对',vision:'多图分析',synthesis:'综合分析'}[r.failedStage]||r.failedStage||'规划或接口请求')+' 阶段停止。上方保留真实错误，已产生的接口费用在右侧单列。':'已有本地记录尚未完成自动研究。重新研究会保留旧记录，并创建新任务。'))}</p>${plan?`<h3>本次理解的对象</h3><p>${e(plan.object)}</p><p class="tiny">${e(plan.scope)}</p>${plan.questions?.length?`<h3>研究问题</h3>${plan.questions.map(s=>`<p>${e(s)}</p>`).join('')}`:''}${plan.visualTypes?.length?`<h3>主动寻找的素材</h3><p>${e(plan.visualTypes.join('、'))}</p>`:''}`:''}${!r.report&&r.candidateSources?.length?button('resume','从已搜资料继续','solid'):''}${button('rerun','重新研究','outline')}</section><section class="panel"><h3>研究覆盖</h3>${r.plan?.tracks?.length?'<div class="research-tracks">'+r.plan.tracks.map(t=>'<span class="tag">'+e(t.name)+'</span>').join('')+'</div>':''}${r.queries?.length&&r.candidateSources?.length?'<p class="tiny">'+r.queries.length+' 次检索 · '+(r.candidateSources?.length||0)+' 条原题候选 · '+facts().length+' 个已采用来源</p>':''}<div class="mini"><div>${facts().length} 个来源 · ${usable().length} 张已分析图片<br>${r.report?.directions?.length||0} 个设计方向 · ${r.report?.comparisons?.length||0} 组跨文化比较</div></div>${r.cost?`<p class="tiny">实际模型 ${e(r.model?.models?.join('、')||r.model?.name)}<br>接口确认金额 ${(r.cost.actual||0).toFixed(6)} ${e(r.cost.currency)}<br>成功调用估算 ${(r.cost.estimated||0).toFixed(6)} · 失败待确认 ${(r.cost.uncertain||0).toFixed(6)}<br>预算上限 ${r.cost.limit} · ${r.cost.calls.length} 次接口记录</p>`:''}${hosted&&r.cost?.uncertain?button('billingReconcile','核对待确认费用','outline'):''}<h3>文化特点</h3>${B.section(r,'culture')||'<p class="sub">暂无足够原文依据，保留资料缺口。</p>'}</section></div>`
 }
 function gallery(){return detailCardId?TM_VIEW.cardDetail(r,cards().find(c=>c.id===detailCardId)):TM_VIEW.gallery(r,group)}
 function openCard(id){if(!cards().some(c=>c.id===id))return;galleryScroll=window.scrollY;detailCardId=id;r.active=id;tab=1;history.pushState(null,'','#task='+r.id+'&card='+id);draw();window.scrollTo({top:0})}
@@ -173,7 +173,7 @@ function elementDownload(id,format){
  if(format==='svg')setTimeout(()=>URL.revokeObjectURL(anchor.href),5000)
 }
 
-function analysisView(){const parts=[['elements','纹样与形状'],['visuals','多图分析'],['palettes','推荐配色'],['comparisons','跨文化参考'],['cases','设计案例']];return '<nav class="analysis-nav" aria-label="综合分析栏目">'+parts.map(([key,label])=>'<button type="button" data-act="analysisPart" data-id="'+key+'" aria-pressed="'+(key===analysisPart)+'" class="'+(key===analysisPart?'on':'')+'">'+label+'</button>').join('')+'</nav><div id="analysis-content">'+(analysisPart==='elements'?TM_ELEMENTS.view(r):sectionBlock(analysisPart))+'</div>'}
+function analysisView(){const parts=[['coreValue','核心价值'],['competitors','竞品对照'],['elements','纹样与形状'],['visuals','多图分析'],['palettes','推荐配色'],['comparisons','跨文化参考'],['cases','设计案例']];return '<nav class="analysis-nav" aria-label="综合分析栏目">'+parts.map(([key,label])=>'<button type="button" data-act="analysisPart" data-id="'+key+'" aria-pressed="'+(key===analysisPart)+'" class="'+(key===analysisPart?'on':'')+'">'+label+'</button>').join('')+'</nav><div id="analysis-content">'+(analysisPart==='elements'?TM_ELEMENTS.view(r):sectionBlock(analysisPart))+'</div>'}
 function downloadObject(id,svg){const item=r.elements?.find(e=>e.id===id);if(!item?.objectCutout)return;const url=svg?URL.createObjectURL(new Blob([item.objectSvg],{type:'image/svg+xml'})):item.objectCutout,link=document.createElement('a');link.href=url;link.download=item.name+(svg?'-对象轮廓.svg':'-对象.png');link.click();if(svg)setTimeout(()=>URL.revokeObjectURL(url),5000)}
 async function refineObject(id){
  const item=r.elements?.find(e=>e.id===id);if(!item||busy)return
@@ -205,7 +205,20 @@ async function directionImage(id,planOnly=false){
  }catch(error){toast(error.message)}finally{busy=false;progress=null;await updateQuota();if(r===target){store();draw()}}
 }
 async function downloadGenerated(id){try{const blob=await post('generated-asset',{id:r.id,runId:id}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='TraceMuse-'+id+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)}catch(error){toast(error.message)}}
-function sectionBlock(key){const html=B.section(r,key),references=key==='comparisons';return `<section class="panel" style="margin-bottom:20px"><div class="spread"><h2>${B.headings[key]}</h2><div class="row"><label style="margin:0;font-weight:400"><input type="checkbox" data-section="${key}" ${r.sections?.[key]!==false?'checked':''}>保留</label>${references?button('improveReferences','补充东西方相关设计','outline'):button('refresh','重新生成这一部分','outline',key)}</div></div>${references?`<p class="sub">从“${e(r.referencePlan?.theme||r.topic)}”的共同创作主题出发，比较东方与西方有出处的作品，关注构图、造型、色彩和文化元素的转化。</p>`:''}<div class="report-grid">${html||'<p class="sub">当前材料不足，可继续补查相关作品与清晰原图。</p>'}</div></section>`}
+function sectionBlock(key){const html=B.section(r,key),references=key==='comparisons',coreRelated=['coreValue','competitors'].includes(key);return `<section class="panel" style="margin-bottom:20px"><div class="spread"><h2>${B.headings[key]}</h2><div class="row"><label style="margin:0;font-weight:400"><input type="checkbox" data-section="${key}" ${r.sections?.[key]!==false?'checked':''}>保留</label>${coreRelated?button('updateCore','按拆解更新分析','outline'):references?button('improveReferences','补充东西方相关设计','outline'):button('refresh','重新生成这一部分','outline',key)}</div></div>${references?`<p class="sub">从“${e(r.referencePlan?.theme||r.topic)}”的共同创作主题出发，比较东方与西方有出处的作品，关注构图、造型、色彩和文化元素的转化。</p>`:''}<div class="report-grid">${html||'<p class="sub">当前材料不足，可继续补查相关作品与清晰原图。</p>'}</div></section>`}
+async function coreContextEditor(){
+ if(busy)return toast('请等待当前操作完成')
+ dialog('补充对象信息','<form id="coreContextForm"><p>填写你掌握的项目定位、媒介、受众和事实。这里的信息会标为“用户提供”，不会冒充外部资料。</p><label>已知信息<textarea name="context" rows="7" maxlength="3000">'+e(r.context?.userFacts||'')+'</textarea></label><p class="tiny">保存并分析会复用现有资料，更新核心价值、竞品对照与设计建议，单次费用上限 $'+Math.min(.2,config.budget||.6).toFixed(2)+'，不会新占研究次数。</p><div class="row"><button type="submit" class="solid">保存并更新分析</button><button type="button" id="saveContextOnly" class="outline">只保存信息</button></div><p id="coreContextError" role="status"></p></form>')
+ const form=$('#coreContextForm')
+ const save=async analyze=>{try{const value=form.elements.context.value;await post('research-edit',{id:r.id,context:value});r.context={userFacts:value};r.coreValueStale=true;close();draw();if(analyze)await updateCoreValue()}catch(error){const node=$('#coreContextError');if(node)node.textContent=error.message;else toast(error.message)}}
+ form.onsubmit=event=>{event.preventDefault();save(true)};$('#saveContextOnly').onclick=()=>save(false)
+}
+async function updateCoreValue(){
+ if(busy)return toast('请等待当前操作完成');if(!hosted)return toast('请连接云端工作台')
+ const target=r;busy=true;tab=0;progress={stage:'core-value',message:'拆解定位、媒介、受众与核心价值',percent:10};draw()
+ try{const job=await post('core-value',{id:r.id,context:r.context?.userFacts||''});for(;;){await new Promise(resolve=>setTimeout(resolve,1700));const state=await post('research-status',{id:job.id});if(state.result)mergeResult(target,state.result);progress=state.progress;if(r===target)draw();if(state.state==='failed')throw Error(state.error||'更新尚未完成');if(state.state!=='running')break}}catch(error){toast(error.message)}finally{busy=false;progress=null;if(r===target){store();draw()}}
+}
+
 async function improve(mode='gaps'){
  if(busy)return toast('请等待当前操作完成');if(!hosted)return toast('补查需要本机启动版');if(!config.enabled)return settings()
  const target=r,previousTab=tab;busy=true;detailCardId=null;tab=0;progress={message:mode==='references'?'寻找东西方主题设计参考':'准备补充资料',percent:0};draw()
@@ -305,6 +318,8 @@ document.addEventListener('click',async ev=>{
  if(act==='card')return openCard(id)
  if(act==='backGallery')return backGallery()
  if(act==='zoom')return zoom(id)
+ if(act==='coreContext')return coreContextEditor()
+ if(act==='updateCore')return updateCoreValue()
  if(act==='improve')return improve('gaps')
  if(act==='improveReferences')return improve('references')
  if(act==='showRejected'){detailCardId=null;group='unverified';tab=1;draw();return}
@@ -320,8 +335,8 @@ document.addEventListener('click',async ev=>{
  if(act==='download')return saveFile(false)
  if(act==='saveLocal')return config.cloud?backupArchive():saveFile(true)
  if(act==='cancel')return post('cancel',{id:r.id})
- if(act==='resume')return begin(r.topic,r.purpose,r.id)
- if(act==='rerun')return begin(r.topic,r.purpose)
+ if(act==='resume')return improve('gaps')
+ if(act==='rerun')return begin(r.topic,r.purpose,null,r.context?.userFacts||'')
  if(act==='undo'){if(busy)return toast('请先等待当前操作完成');const last=undo.pop();if(last){const paidCost=r.cost,models=r.model,imageRuns=r.imageRuns,imageUsage=r.imageUsage;Object.assign(r,last);r.cost=paidCost;r.model=models;if(imageRuns)r.imageRuns=imageRuns;if(imageUsage)r.imageUsage=imageUsage;store(true);draw()}return}
  if(act==='purpose'){dialog('调整设计用途',`<form id="purpose"><label>新的用途<input maxlength="240" value="${e(r.purpose)}"></label><p class="tiny">资料和图片会保留，设计方向和推荐配色需按新用途重新生成。</p><button class="solid">保存用途</button></form>`);$('#purpose').onsubmit=ev=>{ev.preventDefault();snap();r.purpose=$('#purpose input').value.trim();if(r.report){r.report.directions=[];r.report.palettes=[]}close();store(true);draw()};return}
 })
