@@ -337,7 +337,7 @@ async function refreshHistory(){
 }
 async function showHistory(){
  let history;try{history=await refreshHistory()}catch(error){toast('服务器档案暂未读取到，仍可查看浏览器记录：'+error.message)}
- const content=()=>`<p class="sub">${history?history.total+' 份服务器档案，保留到你主动删除。':'浏览器中的调研记录。'}${history?.damaged?.length?' '+history.damaged.length+' 份文件需检查，未自动删除。':''}</p><input id="historySearch" type="search" placeholder="搜索主题或用途" aria-label="搜索调研记录"><div id="historyRows" class="scroll">${list(1000)||'<p>还没有研究记录。</p>'}</div>${hosted?'<button type="button" data-act="backupArchive" class="outline">下载全部档案备份</button><p class="tiny">备份包括调研内容和已生成的图片，不包含 API Key。请保存到自己的网盘或磁盘。</p>':''}`
+ const content=()=>`<p class="sub">${history?history.total+' 份云端档案，应用不设自动到期时间。请定期下载备份。':'浏览器中的调研记录。'}${history?.damaged?.length?' '+history.damaged.length+' 份文件需检查，未自动删除。':''}</p><input id="historySearch" type="search" placeholder="搜索主题或用途" aria-label="搜索调研记录"><div id="historyRows" class="scroll">${list(1000)||'<p>还没有研究记录。</p>'}</div>${hosted?'<button type="button" data-act="backupArchive" class="outline">下载全部档案备份</button><p class="tiny">备份包括调研内容和已生成的图片，不包含 API Key。请保存到自己的网盘或磁盘。</p>':''}`
  dialog('我的调研',content());$('#historySearch').oninput=event=>$('#historyRows').innerHTML=list(1000,event.target.value)||'<p>没有匹配的调研。</p>'
 }
 async function openRecord(id){
@@ -369,4 +369,4 @@ addEventListener('popstate',openServerTask)
 if(TM_CONFIG.seed?.sources){r=records.find(x=>x.id===TM_CONFIG.seed.id)||TM_CONFIG.seed;if(!records.includes(r))records.push(r);store()}
 draw()
 await openServerTask()
-})().catch(err=>{console.error('TraceMuse initialization',err);document.querySelector('#root').textContent='工作台没有正常打开，请重新运行本机启动版。'})
+})().catch(err=>{console.error('TraceMuse initialization',err);document.querySelector('#root').textContent='工作台暂未正常打开，请刷新网页重试；云端已保存的记录仍保留。'})
