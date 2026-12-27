@@ -161,7 +161,7 @@ async function elementEditor(id,manualCardId=null){
  if(busy)return toast('请等待当前操作完成')
  const old=r.elements?.find(x=>x.id===id),c=cards().find(c=>c.id===(old?.cardId||manualCardId))
  if(!c)return
- dialog(old?'调整元素选区与色层':'手动提取局部',`<p class="sub">在原图拖动框选。取消背景色层可获得透明局部和轮廓。调整选区后，原有文字分析需要重新核对。</p><label>元素名称<input id="elementName" maxlength="90" value="${e(old?.name||'局部元素')}"></label><div id="elementCanvas" class="picker">正在读取图片…</div><p id="elementRect" class="tiny"></p><div id="elementLayers">${old?old.palette.map((p,i)=>`<label class="layer-choice"><input type="checkbox" data-layer="${i}" ${old.layers.includes(i)?'checked':''}><span style="background:${p.hex}"></span>${p.hex} ${(p.ratio*100).toFixed(1)}%</label>`).join(''):''}</div><p class="tiny">修改选区后会重新计算颜色，默认保留较鲜明的色层。颜色占比始终以完整选区为分母。</p><button id="saveElement" class="solid">保存并提取</button><p id="elementError" role="status"></p>`)
+ dialog(old?'调整元素选区与色层':'手动提取局部',`<p class="sub">在原图拖动框选。取消背景色层可获得透明局部和轮廓。调整选区后，原有文字分析需要重新核对。</p><label>提取用途<select id="elementScope"><option value="subject" ${old?.scope==='subject'?'selected':''}>主体取色 · 排除展示背景</option><option value="motif" ${old?.scope!=='subject'?'selected':''}>具体纹样与形状</option></select></label><label>元素名称<input id="elementName" maxlength="90" value="${e(old?.name||'局部元素')}"></label><div id="elementCanvas" class="picker">正在读取图片…</div><p id="elementRect" class="tiny"></p><div id="elementLayers">${old?old.palette.map((p,i)=>`<label class="layer-choice"><input type="checkbox" data-layer="${i}" ${old.layers.includes(i)?'checked':''}><span style="background:${p.hex}"></span>${p.hex} ${(p.ratio*100).toFixed(1)}%</label>`).join(''):''}</div><p class="tiny">修改选区后会重新计算颜色，默认保留全部色层，不按最大色块猜背景。请用主体分割排除背景。颜色占比始终以完整选区为分母。</p><button id="saveElement" class="solid">保存并提取</button><p id="elementError" role="status"></p>`)
  try{
   const src=await cachedAsset(c.id,r.id),img=new Image();img.src=src;await img.decode()
   const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;$('#elementCanvas').replaceChildren(canvas)
@@ -179,7 +179,7 @@ async function elementEditor(id,manualCardId=null){
    try{
     const layers=old&&!changed?[...$('#elementLayers').querySelectorAll('input:checked')].map(n=>+n.dataset.layer):null
     if(layers?.length===0)throw Error('至少保留一个颜色层。')
-    const next=await post('element-edit',{id:r.id,elementId:old?.id,cardId:c.id,box,layers,name:$('#elementName').value})
+    const next=await post('element-edit',{id:r.id,elementId:old?.id,cardId:c.id,box,layers,scope:$('#elementScope').value,name:$('#elementName').value})
     snap();r.elements=next.elements;r.updated=next.updated;close();store();draw()
    }catch(error){$('#elementError').textContent=error.message}finally{save.disabled=false}
   }
@@ -253,7 +253,7 @@ function draw(){
  revision++;canvasAction=null;if(!r){home();applyCloudUI();return}
  r.sections||={};r.warnings||=[];r.cards||=[];r.sources||=[];TM_DEDUPE.dedupeCards(r);TM_IMAGES.setConfig({...config,busy,progress:progress?.message})
  document.title=r.topic+' · TraceMuse'
- root.innerHTML=`<div class="title"><div><div class="eyebrow">CULTURAL VISUAL RESEARCH</div><h1>${e(r.topic)}</h1><div class="sub">${e(r.purpose||'文化视觉研究')}</div></div><div class="row">${button('undo','撤销','outline')}${button('purpose','调整用途','outline')}${button('settings','模型设置')}</div></div><nav class="tabs">${tabs.map((s,i)=>button('tab',`<span>0${i+1}</span>${s}`,i===tab?'on':'',i)).join('')}</nav>${TM_VIEW.gaps(r,{hosted,busy})}${[()=>overview(),()=>gallery(),()=>analysisView(),()=>((busy&&progress?.stage?.startsWith('image'))?'<div class="note" role="status">'+e(progress.message)+' '+button('cancel','停止并保留已有结果','outline')+'</div>':'')+sectionBlock('directions')+TM_IMAGES.archive(r),()=>exportView()][tab]()}`
+ root.innerHTML=`<div class="title"><div><div class="eyebrow">CULTURAL VISUAL RESEARCH</div><h1>${e(r.topic)}</h1><div class="sub">${e(r.purpose||'文化视觉研究')}</div></div><div class="row">${r.publicOrigin?'<span class="tag">公共方向 · 我的设计副本</span>':''}${button('undo','撤销','outline')}${button('purpose','调整用途','outline')}${button('settings','模型设置')}</div></div><nav class="tabs">${tabs.map((s,i)=>button('tab',`<span>0${i+1}</span>${s}`,i===tab?'on':'',i)).join('')}</nav>${TM_VIEW.gaps(r,{hosted,busy})}${r.elementUsage?'<p class="tiny">单独主体／纹样识别累计：$'+Number(r.elementUsage.actual||0).toFixed(5)+'；未确认 $'+Number((r.elementUsage.estimated||0)+(r.elementUsage.uncertain||0)).toFixed(5)+'</p>':''}${[()=>overview(),()=>gallery(),()=>analysisView(),()=>((busy&&progress?.stage?.startsWith('image'))?'<div class="note" role="status">'+e(progress.message)+' '+button('cancel','停止并保留已有结果','outline')+'</div>':'')+sectionBlock('directions')+TM_IMAGES.archive(r),()=>exportView()][tab]()}`
  applyCloudUI()
  if(tab===4&&$('#preview')){previewReport();bindFeedback()}
  if(config.cloud){const titleRow=root.querySelector('.title > .row');if(titleRow)titleRow.insertAdjacentHTML('afterbegin',button('visibilityRecord','私密 · 公开设置','outline'));void loadSharing()}
@@ -311,6 +311,7 @@ document.addEventListener('click',async ev=>{
  if(act==='cloudLogout'){clearTimeout(saveTimer);saveEdits();await cloudSave;await TM_CLOUD.logout();return}
  if(act==='visibilityRecord'){await loadSharing();dialog('研究公开设置',sharingHTML(publicationStates.get(r.id)));return}
  if(act==='publishRecord'||act==='unpublishRecord'){if(busy)return toast('请等待研究结束后再更改公开状态');b.disabled=true;try{const id=r.id;clearTimeout(saveTimer);saveEdits();await cloudSave;const result=await post(act==='publishRecord'?'cloud/publish':'cloud/unpublish',{id});publicationStates.set(id,result);if($('#dialog').open)close();if(r?.id===id)renderSharing();toast(result.published?'已公开，大家可以在公共研究中浏览':'已取消公开，个人档案仍保留')}catch(error){toast(error.message)}finally{b.disabled=false}return}
+ if(act==='useSubjectColors'){try{const next=await post('element-edit',{id:r.id,elementId:id,useForColor:true});r.elements=next.elements;const item=r.elements.find(x=>x.id===id);r.cards.find(c=>c.id===item.cardId).colorSubjectId=id;draw();toast('已切换主体配色；配色建议可重新生成')}catch(error){toast(error.message)}return}
  if(act==='confirmObject'){const item=r.elements?.find(x=>x.id===id);if(!item)return;b.disabled=true;try{const next=await post('element-edit',{id:r.id,elementId:id,objectConfirmed:!item.objectConfirmed});snap();r.elements=next.elements;r.updated=next.updated;store();draw()}catch(error){toast(error.message);b.disabled=false}return}
  if(act==='refineElement')return refineObject(id)
  if(act==='downloadObject')return downloadObject(id,false)
@@ -398,13 +399,20 @@ async function followActiveTask(job,target){
  if(job.state==='failed')toast(job.error||'研究未完成，已有记录已保存')
  }catch(error){toast(error.message)}finally{busy=false;progress=null;await updateQuota();if(r===target){store();draw()}}
 }
+const taskLoads=new Map()
 async function openServerTask(){
+ const id=new URLSearchParams(location.hash.slice(1)).get('task');if(!id)return
+ if(taskLoads.has(id))return taskLoads.get(id)
+ const work=loadServerTask();taskLoads.set(id,work);try{return await work}finally{taskLoads.delete(id)}
+}
+async function loadServerTask(){
  const route=new URLSearchParams(location.hash.slice(1)),id=route.get('task'),cardId=route.get('card');
  if(!hosted||!id||!/^[\w-]{1,80}$/.test(id))return
  const wasDetail=!!detailCardId
- if(r?.id===id){detailCardId=cardId&&cards().some(c=>c.id===cardId)?cardId:null;if(detailCardId||wasDetail)tab=1;draw();if(!detailCardId&&wasDetail)requestAnimationFrame(()=>window.scrollTo({top:galleryScroll}));return}
- try{const job=await post('research-status',{id});if(job.result){const saved=records.find(x=>x.id===job.result.id);if(saved&&(saved.serverOnly||job.result.updated>saved.updated||(!saved.sources?.length&&job.result.sources?.length&&job.result.cost?.calls?.length>=(saved.cost?.calls?.length||0))))mergeResult(saved,job.result);r=saved||job.result;delete r.serverOnly;if(!saved)records.push(r);detailCardId=cardId&&r.cards.some(c=>c.id===cardId)?cardId:null;r.active=detailCardId||r.active||r.cards?.[0]?.id;tab=detailCardId?1:0;store();draw();if(['running','refreshing'].includes(job.state))followActiveTask(job,r)}else toast('这次研究仍在运行，完成后再打开')}catch(error){toast(error.message)}
+ if(r?.id===id){detailCardId=cardId&&cards().some(c=>c.id===cardId)?cardId:null;if(detailCardId||wasDetail)tab=1;draw();await publicDesignIntent();if(!detailCardId&&wasDetail)requestAnimationFrame(()=>window.scrollTo({top:galleryScroll}));return}
+ try{const job=await post('research-status',{id});if(job.result){const saved=records.find(x=>x.id===job.result.id);if(saved&&(saved.serverOnly||job.result.updated>saved.updated||(!saved.sources?.length&&job.result.sources?.length&&job.result.cost?.calls?.length>=(saved.cost?.calls?.length||0))))mergeResult(saved,job.result);r=saved||job.result;delete r.serverOnly;if(!saved)records.push(r);detailCardId=cardId&&r.cards.some(c=>c.id===cardId)?cardId:null;r.active=detailCardId||r.active||r.cards?.[0]?.id;tab=detailCardId?1:0;store();draw();if(['running','refreshing'].includes(job.state))followActiveTask(job,r);else await publicDesignIntent()}else toast('这次研究仍在运行，完成后再打开')}catch(error){toast(error.message)}
 }
+async function publicDesignIntent(){const intent=TM_CLOUD.takePublicDesignIntent?.(r?.id);if(!intent)return;tab=3;draw();await directionImage(intent.directionId)}
 addEventListener('hashchange',openServerTask)
 addEventListener('popstate',openServerTask)
 if(TM_CONFIG.seed?.sources){r=records.find(x=>x.id===TM_CONFIG.seed.id)||TM_CONFIG.seed;if(!records.includes(r))records.push(r);store()}

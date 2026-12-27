@@ -15,9 +15,9 @@ const TM_IMAGES=(()=>{
  function direction(report,d,{forExport=false,embedded={}}={}){
   const all=(report.imageRuns||[]).filter(r=>r.directionId===d.id&&r.mode==='generate'),runs=forExport?all.filter(r=>r.asset&&r.keep!==false):all.slice(-6).reverse(),plan=report.imagePlans?.[d.id]
   if(forExport&&!runs.length)return ''
-  const newBudget=report.budgetPolicy==='study-1'
+  const newBudget=report.budgetPolicy==='study-1'&&!report.publicOrigin
   const extra=(report.imageRuns||[]).some(run=>run.mode==='generate'&&(run.asset||run.receipt?.generationId||run.cost?.uncertain>0))
-  const priceText=newBudget?(extra?'额外一张最多 $0.04':'首图计入本单，出图最多 $0.03'):'生图单次上限 $'+Number(config.imageBudget||.15).toFixed(2)
+  const priceText=newBudget?(extra?'额外一张最多 $0.04':'首图计入本单，出图最多 $0.03'):'生图单次上限 $'+Number(report.publicOrigin?0.04:config.imageBudget||.15).toFixed(2)
   return `<section class="direction-images"><div class="spread"><h4>这个方向的设计草图</h4>${forExport?'':`<small>${e(priceText)}</small>`}</div>${forExport?'':`<p class="tiny">根据本方向和已采用的调研素材整理提示词，选择适合的图片作参考，生成一张新的设计概念图。</p><div class="image-actions">${config.busy?'<button type="button" disabled>正在处理…</button>':button('startDirectionImage',newBudget&&extra?'生成额外一张':'开始生图',d.id,'solid')}${button('directionImagePrompt',plan?'查看 / 修改提示词与参考图':'查看提示词与参考图',d.id)}${button('imageSettings','生图设置',d.id)}</div><p class="tiny">${e(config.imageModel||'bytedance-seed/seedream-5-0-flash')} · ${newBudget?'首图与研究汇总计费。':'提示词整理与生图费用单独记录。'}</p>`}${config.busy&&runs.some(run=>['preparing','generating','waiting','downloading'].includes(run.status))?'<p class="note" role="status">'+e(config.progress||'正在整理提示词、读取参考图并生成概念图')+'</p>'+button('cancel','停止并保留已有结果',d.id):''}${runs.map(run=>`${!sameDirection(d,run)?'<p class="tiny">这张草图依据本方向较早的版本生成，点击上方可按当前内容重新生图。</p>':''}${runView(report,run,{forExport,embedded})}`).join('')}</section>`
  }
  function archive(report,{forExport=false,embedded={}}={}){

@@ -1,3 +1,15 @@
+const TM_COLOR=(()=>{// A photograph's most common color is not automatically its object's color.
+function colorEvidence(record,card){
+ const subjects=(record.elements||[]).filter(e=>e.cardId===card.id&&e.scope==='subject'&&e.keep!==false&&e.objectPalette?.length&&e.objectCutout&&
+  (e.objectConfirmed||e.segmentation?.quality==='usable')&&(!e.sampleHash||!card.sampleHash||e.sampleHash===card.sampleHash))
+ const preferred=subjects.find(e=>e.id===card.colorSubjectId)
+ if(!preferred&&card.region&&card.palette?.length)return {palette:card.palette,scope:'selection',label:'用户选区像素',elementId:null}
+ const subject=preferred||subjects[0]
+ if(subject)return {palette:subject.objectPalette,scope:'subject',label:'主体「'+subject.name+'」可见像素',elementId:subject.id}
+ return {palette:[],scope:'unseparated',label:'尚未分离主体；整图色卡包含背景',elementId:null}
+}
+function colorCard(record,card){const evidence=colorEvidence(record,card);return {...card,palette:evidence.palette,colorScope:evidence.scope,colorLabel:evidence.label,colorElementId:evidence.elementId,framePalette:card.palette||[]}}
+;return {colorEvidence,colorCard}})();
 const TM_DEDUPE=(()=>{// Identity is restricted to exact files and nearly identical complete images.
 function imageIdentity(value){
  try{const u=new URL(value);if(/(^|\.)wikimedia\.org$/.test(u.hostname)){
